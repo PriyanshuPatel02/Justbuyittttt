@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment — ShopXpress</title>
+<link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<nav class="navbar" id="main-nav"></nav>
+<div class="page-wrap">
+  <div class="container page-body">
+    <div class="section-head"><h2>💳 Payment</h2><p style="color:var(--muted)">Complete your order securely</p></div>
+
+    <div id="pay-content" style="display:grid;grid-template-columns:1fr 320px;gap:1.5rem;align-items:start">
+      <div class="card">
+        <h3 class="card-title mb-2">Select Payment Method</h3>
+        <div id="pay-method-tabs" class="flex gap-1 wrap mb-2">
+          <button class="btn btn-primary" id="tab-cc" onclick="selectTab('cc')">💳 Credit Card</button>
+          <button class="btn btn-outline" id="tab-dc" onclick="selectTab('dc')">🏦 Debit Card</button>
+          <button class="btn btn-outline" id="tab-nb" onclick="selectTab('nb')">🌐 Net Banking</button>
+          <button class="btn btn-outline" id="tab-upi" onclick="selectTab('upi')">📱 UPI</button>
+        </div>
+
+        <!-- Credit Card -->
+        <div id="form-cc">
+          <div class="form-group"><label>Card Number (min 16 digits)</label><input class="form-control" type="number" id="cc-num" maxlength="19" placeholder="1234 5678 9012 3456"></div>
+          <div class="grid-2">
+            <div class="form-group"><label>Expiry Date</label><input class="form-control" id="cc-exp" placeholder="MM/YY"></div>
+            <div class="form-group"><label>CVV</label><input class="form-control" id="cc-cvv" maxlength="4" type="password" placeholder="***"></div>
+          </div>
+          <div class="form-group"><label>Name on Card</label><input class="form-control" id="cc-name" placeholder="As on card"></div>
+        </div>
+
+        <!-- Debit Card -->
+        <div id="form-dc" class="hidden">
+          <div class="form-group"><label>Card Number (min 16 digits)</label><input class="form-control" id="dc-num" maxlength="19" type="number" placeholder="1234 5678 9012 3456"></div>
+          <div class="grid-2">
+            <div class="form-group"><label>Expiry Date</label><input class="form-control" id="dc-exp" placeholder="MM/YY"></div>
+            <div class="form-group"><label>CVV</label><input class="form-control" id="dc-cvv" maxlength="4" type="password" placeholder="***"></div>
+          </div>
+          <div class="form-group"><label>Name on Card</label><input class="form-control" id="dc-name" placeholder="As on card"></div>
+        </div>
+
+        <!-- Net Banking -->
+        <div id="form-nb" class="hidden">
+          <div class="form-group"><label>Bank Name</label>
+            <select class="form-control" id="nb-bank">
+              <option value="">Select your bank</option>
+              <option>SBI</option><option>HDFC</option><option>ICICI</option>
+              <option>Axis Bank</option><option>Kotak</option><option>PNB</option>
+            </select>
+          </div>
+          <div class="form-group"><label>User ID</label><input class="form-control" id="nb-uid" placeholder="Net banking user ID"></div>
+          <div class="form-group"><label>Password</label><input class="form-control" id="nb-pwd" type="password" placeholder="Net banking password"></div>
+        </div>
+
+        <!-- UPI -->
+        <div id="form-upi" class="hidden">
+          <div class="form-group"><label>UPI ID</label><input class="form-control" id="upi-id" placeholder="yourname@upi"></div>
+        </div>
+
+        <div id="pay-error" class="alert alert-danger hidden mt-2"></div>
+        <button class="btn btn-primary btn-full btn-lg mt-2" onclick="placeOrder()">Pay & Place Order →</button>
+      </div>
+
+      <!-- Summary -->
+      <div>
+        <div class="card">
+          <h3 class="card-title" style="margin-bottom:1rem">Order Summary</h3>
+          <div id="summary-items"></div>
+          <hr class="divider">
+          <div class="flex justify-between fw-600" style="font-size:1.1rem">
+            <span>Total</span><span style="color:var(--accent)" id="summary-total">₹0</span>
+          </div>
+        </div>
+        <div class="card mt-2">
+          <h4 style="margin-bottom:.5rem;font-size:.95rem">🏠 Delivery Address</h4>
+          <p id="delivery-addr" class="text-muted" style="font-size:.85rem;line-height:1.7"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Success screen -->
+    <div id="success-screen" class="hidden">
+      <div class="card center" style="max-width:540px;margin:4rem auto;padding:3rem">
+        <div style="font-size:4rem;margin-bottom:1rem">🎉</div>
+        <h2 style="color:var(--success);margin-bottom:.5rem">Order Placed!</h2>
+        <p class="text-muted mb-2" id="order-ack"></p>
+        <a href="orders.html" class="btn btn-primary">View My Orders →</a>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script>
+const sess = requireCustomerAuth();
+if (!sess) throw new Error();
+renderCustomerNav('');
+
+const cart = Store.getCart();
+if (!cart.length) { window.location.href = 'cart.html'; }
+
+// Render summary
+const si = document.getElementById('summary-items');
+let total = 0;
+cart.forEach(i => {
+  total += i.productPrice * i.quantity;
+  si.innerHTML += `<div class="flex justify-between mb-1"><span class="text-muted" style="font-size:.85rem">${i.productName} ×${i.quantity}</span><span style="font-size:.85rem">${rupee(i.productPrice * i.quantity)}</span></div>`;
+});
+document.getElementById('summary-total').textContent = rupee(total);
+
+const cust = Store.getCustomerById(sess.customerId);
+document.getElementById('delivery-addr').textContent =
+  `${cust.address1}, ${cust.address2 ? cust.address2 + ', ' : ''}${cust.city}, ${cust.state} — ${cust.zipCode}`;
+
+let currentTab = 'cc';
+function selectTab(tab) {
+  ['cc','dc','nb','upi'].forEach(t => {
+    document.getElementById('form-'+t).classList.toggle('hidden', t !== tab);
+    document.getElementById('tab-'+t).classList.toggle('btn-primary', t === tab);
+    document.getElementById('tab-'+t).classList.toggle('btn-outline', t !== tab);
+  });
+  currentTab = tab;
+}
+
+function placeOrder() {
+  const errEl = document.getElementById('pay-error');
+  errEl.classList.add('hidden');
+
+  // Validate payment
+  if (currentTab === 'cc' || currentTab === 'dc') {
+  const pfx = currentTab;
+
+  const num = document.getElementById(pfx + '-num').value.replace(/\s/g, '');
+  const exp = document.getElementById(pfx + '-exp').value.trim();
+  const cvv = document.getElementById(pfx + '-cvv').value.trim();
+  const name = document.getElementById(pfx + '-name').value.trim();
+
+  // Card Number: only digits & 16 digits
+  if (!/^\d{16}$/.test(num)) {
+    return showPayErr('Card number must be exactly 16 digits.');
+  }
+
+  // Expiry: MM/YY format + valid month
+  if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(exp)) {
+    return showPayErr('Enter valid expiry (MM/YY).');
+  }
+
+  // Optional: check expiry not in past
+  const [mm, yy] = exp.split('/');
+  const now = new Date();
+  const expDate = new Date(`20${yy}`, mm); // next month boundary
+  if (expDate <= now) {
+    return showPayErr('Card has expired.');
+  }
+
+  // CVV: 3 or 4 digits
+  if (!/^\d{3,4}$/.test(cvv)) {
+    return showPayErr('Enter valid CVV.');
+  }
+
+  // Name: at least 2 characters, alphabets + space
+  if (!/^[A-Za-z ]{2,}$/.test(name)) {
+    return showPayErr('Enter valid name on card.');
+  }
+}else if (currentTab === 'nb') {
+    if (!document.getElementById('nb-bank').value) return showPayErr('Select your bank.');
+    if (!document.getElementById('nb-uid').value.trim()) return showPayErr('Enter net banking user ID.');
+    if (!document.getElementById('nb-pwd').value) return showPayErr('Enter net banking password.');
+  } else if (currentTab === 'upi') {
+    const upi = document.getElementById('upi-id').value.trim();
+    if (!upi.includes('@')) return showPayErr('Enter a valid UPI ID (e.g. name@upi).');
+  }
+
+  const payMethods = {cc:'Credit Card', dc:'Debit Card', nb:'Net Banking', upi:'UPI'};
+  const order = Store.addOrder({
+    customerId: sess.customerId,
+    customerName: cust.name,
+    products: cart.map(i => ({ productId:i.productId, productName:i.productName, productCategory:i.productCategory, productPrice:i.productPrice, productDescription:i.productDescription||'', productQuantity:i.quantity })),
+    totalPrice: total,
+    address: `${cust.address1}, ${cust.city}, ${cust.state}`,
+    paymentMethod: payMethods[currentTab],
+  });
+
+  Store.clearCart();
+
+  document.getElementById('pay-content').classList.add('hidden');
+  document.getElementById('success-screen').classList.remove('hidden');
+  document.getElementById('order-ack').innerHTML =
+    `Your Order ID is <strong style="color:var(--accent)">#${order.orderId}</strong>.<br>Thank you for shopping with ShopXpress!`;
+
+  function showPayErr(msg) { errEl.textContent='⚠️ '+msg; errEl.classList.remove('hidden'); }
+}
+
+function showPayErr(msg) {
+  const errEl = document.getElementById('pay-error');
+  errEl.textContent='⚠️ '+msg; errEl.classList.remove('hidden');
+}
+</script>
+</body>
+</html>
